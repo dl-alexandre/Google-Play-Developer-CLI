@@ -27,12 +27,12 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 #### Run: Read-only sweep with app data
 - Commands:
   - `gpd apps list`
-  - `gpd apps get com.milcgroup.animal`
-  - `gpd publish tracks --package com.milcgroup.animal`
-  - `gpd publish status --package com.milcgroup.animal --track production`
-  - `gpd reviews list --package com.milcgroup.animal --page-size 1`
+  - `gpd apps get com.example.app`
+  - `gpd publish tracks --package com.example.app`
+  - `gpd publish status --package com.example.app --track production`
+  - `gpd reviews list --package com.example.app --page-size 1`
   - `gpd permissions users list --developer-id 123`
-  - `gpd monetization products list --package com.milcgroup.animal --page-size 1`
+  - `gpd monetization products list --package com.example.app --page-size 1`
 - Observations:
   - `permissions users list` returned 400 with little guidance.
   - `monetization products list` returned 403 "Please migrate to the new publishing API."
@@ -45,7 +45,7 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 #### Run: Output format and pagination ergonomics
 - Commands:
   - `gpd --help`
-  - `gpd reviews list --package com.milcgroup.animal --page-size 1`
+  - `gpd reviews list --package com.example.app --page-size 1`
   - `gpd analytics capabilities`
   - `gpd vitals capabilities`
   - `gpd reviews capabilities`
@@ -62,8 +62,8 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 #### Run: Config + listing + voided purchases
 - Commands:
   - `gpd config show`
-  - `gpd publish listing get --package com.milcgroup.one --language en-US`
-  - `gpd purchases voided --package com.milcgroup.one --page-size 1`
+  - `gpd publish listing get --package com.example.app2 --language en-US`
+  - `gpd purchases voided --package com.example.app2 --page-size 1`
 - Observations:
   - `config show` did not exist.
   - `listing get` had no `--language` alias.
@@ -78,10 +78,10 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 #### Run: Config doctor + details + assets + reporting queries
 - Commands:
   - `gpd config doctor`
-  - `gpd publish details get --package com.milcgroup.one`
+  - `gpd publish details get --package com.example.app2`
   - `gpd publish assets spec`
-  - `gpd analytics query --package com.milcgroup.one --start-date 2026-01-26 --end-date 2026-02-01 --metrics crashRate --dimensions country --page-size 1`
-  - `gpd vitals query --package com.milcgroup.one --start-date 2026-01-26 --end-date 2026-02-01 --metrics crashRate --dimensions country --page-size 1`
+  - `gpd analytics query --package com.example.app2 --start-date 2026-01-26 --end-date 2026-02-01 --metrics crashRate --dimensions country --page-size 1`
+  - `gpd vitals query --package com.example.app2 --start-date 2026-01-26 --end-date 2026-02-01 --metrics crashRate --dimensions country --page-size 1`
 - Observations:
   - Analytics/vitals queries returned 404 with HTML body and no hint.
 - Improvements applied:
@@ -91,17 +91,17 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 
 #### Run: Images, reviews, purchases, monetization, reporting (broad sweep)
 - Commands:
-  - `gpd publish images list phone --package com.milcgroup.one --locale en-US`
-  - `gpd publish images list phoneScreenshots --package com.milcgroup.one --locale en-US`
-  - `gpd reviews list --package com.milcgroup.one --page-size 1 --output table`
-  - `gpd reviews list --package com.milcgroup.one --page-size 1 --output markdown`
-  - `gpd reviews get --package com.milcgroup.one --review-id invalid`
+  - `gpd publish images list phone --package com.example.app2 --locale en-US`
+  - `gpd publish images list phoneScreenshots --package com.example.app2 --locale en-US`
+  - `gpd reviews list --package com.example.app2 --page-size 1 --output table`
+  - `gpd reviews list --package com.example.app2 --page-size 1 --output markdown`
+  - `gpd reviews get --package com.example.app2 --review-id invalid`
   - `gpd purchases capabilities --output table`
-  - `gpd purchases voided --package com.milcgroup.one --max-results 1 --output table`
-  - `gpd monetization subscriptions list --package com.milcgroup.one --page-size 1 --output table`
-  - `gpd monetization offers list --package com.milcgroup.one --page-size 1`
-  - `gpd analytics query --package com.milcgroup.one --start-date 2026-01-26 --end-date 2026-02-01 --metrics crashRate --dimensions country --page-size 1 --output table`
-  - `gpd vitals query --package com.milcgroup.one --start-date 2026-01-26 --end-date 2026-02-01 --metrics crashRate --dimensions country --page-size 1 --output table`
+  - `gpd purchases voided --package com.example.app2 --max-results 1 --output table`
+  - `gpd monetization subscriptions list --package com.example.app2 --page-size 1 --output table`
+  - `gpd monetization offers list --package com.example.app2 --page-size 1`
+  - `gpd analytics query --package com.example.app2 --start-date 2026-01-26 --end-date 2026-02-01 --metrics crashRate --dimensions country --page-size 1 --output table`
+  - `gpd vitals query --package com.example.app2 --start-date 2026-01-26 --end-date 2026-02-01 --metrics crashRate --dimensions country --page-size 1 --output table`
 - Observations:
   - `publish images list phone` failed with a 400 due to invalid image type.
   - `reviews get` with invalid ID returned 400 with no hint.
@@ -116,8 +116,8 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 
 #### Run: Publish testers + purchases verify
 - Commands:
-  - `gpd publish testers list --package com.milcgroup.one`
-  - `gpd purchases verify --package com.milcgroup.one --product-id fake_product --token fake_token`
+  - `gpd publish testers list --package com.example.app2`
+  - `gpd purchases verify --package com.example.app2 --product-id fake_product --token fake_token`
 - Observations:
   - `testers list` hit a 400 when attempting production track (non-testing).
   - `purchases verify` errors lacked `services` metadata.
@@ -128,8 +128,8 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 
 #### Run: Assets category, recovery list, fastlane validate
 - Commands:
-  - `gpd publish assets upload --package com.milcgroup.one --dry-run --category phone`
-  - `gpd recovery list --package com.milcgroup.one`
+  - `gpd publish assets upload --package com.example.app2 --dry-run --category phone`
+  - `gpd recovery list --package com.example.app2`
   - `gpd migrate fastlane validate --dir fastlane/metadata/android`
 - Observations:
   - `publish assets upload` used a confusing `--replace` flag for category.
@@ -143,11 +143,11 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 
 #### Run: Integrity, grouping, games management, internal-share, deobfuscation
 - Commands:
-  - `gpd integrity decode --package com.milcgroup.one --token fake`
-  - `gpd grouping token --package com.milcgroup.one --persona test`
+  - `gpd integrity decode --package com.example.app2 --token fake`
+  - `gpd grouping token --package com.example.app2 --persona test`
   - `gpd games applications list-hidden dummy --page-size 1`
-  - `gpd publish internal-share upload missing.aab --package com.milcgroup.one --dry-run`
-  - `gpd publish deobfuscation upload missing.txt --package com.milcgroup.one --type proguard --version-code 1 --dry-run`
+  - `gpd publish internal-share upload missing.aab --package com.example.app2 --dry-run`
+  - `gpd publish deobfuscation upload missing.txt --package com.example.app2 --type proguard --version-code 1 --dry-run`
 - Observations:
   - Integrity/Games APIs return 403 when disabled but lacked actionable hints.
   - Games management list-hidden returned a raw 403 without services metadata.
@@ -162,7 +162,7 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 - Commands:
   - `gpd customapp create`
   - `gpd recovery create`
-  - `gpd purchases verify --package com.milcgroup.one --product-id dummy --token fake`
+  - `gpd purchases verify --package com.example.app2 --product-id dummy --token fake`
   - `gpd analytics capabilities`
   - `gpd vitals capabilities`
 - Observations:
@@ -178,7 +178,7 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 #### Run: Games management resets + players validation
 - Commands:
   - `gpd customapp create --account 1 --title "Test" --language en-US --apk ./not-an-apk.txt`
-  - `gpd recovery create --package com.milcgroup.one`
+  - `gpd recovery create --package com.example.app2`
   - `gpd games achievements reset "dummy-achievement-id"`
   - `gpd games scores reset "dummy-leaderboard-id"`
   - `gpd games events reset "dummy-event-id"`
@@ -206,7 +206,7 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 #### Run: Custom app directory + recovery file validation
 - Commands:
   - `gpd customapp create --account 1 --title "Test" --language en-US --apk ./creds`
-  - `gpd recovery create --package com.milcgroup.one --file ./missing.json`
+  - `gpd recovery create --package com.example.app2 --file ./missing.json`
 - Observations:
   - Recovery create file validation lacked services metadata.
 - Improvements applied:
@@ -216,14 +216,14 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 #### Run: Custom app non-APK + recovery invalid JSON
 - Commands:
   - `gpd customapp create --account 1 --title "Test" --language en-US --apk /tmp/gpd-invalid.txt`
-  - `gpd recovery create --package com.milcgroup.one --file /tmp/gpd-invalid.json`
+  - `gpd recovery create --package com.example.app2 --file /tmp/gpd-invalid.json`
 - Observations:
   - Custom app and recovery validation errors already include services metadata and hints as expected.
 
 #### Run: Integrity empty token file + grouping recall validation
 - Commands:
-  - `gpd integrity decode --package com.milcgroup.one --token-file /tmp/gpd-empty.txt`
-  - `gpd grouping token-recall --package com.milcgroup.one --persona test`
+  - `gpd integrity decode --package com.example.app2 --token-file /tmp/gpd-empty.txt`
+  - `gpd grouping token-recall --package com.example.app2 --persona test`
 - Observations:
   - Grouping token-recall previously exited without structured error due to required flag enforcement.
 - Improvements applied:
@@ -232,8 +232,8 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 
 #### Run: Integrity token input conflicts + grouping token validation
 - Commands:
-  - `gpd integrity decode --package com.milcgroup.one --token fake --token-file /tmp/gpd-empty.txt`
-  - `gpd grouping token --package com.milcgroup.one`
+  - `gpd integrity decode --package com.example.app2 --token fake --token-file /tmp/gpd-empty.txt`
+  - `gpd grouping token --package com.example.app2`
 - Observations:
   - Validation errors returned with services metadata as expected.
 
@@ -252,7 +252,7 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 - Commands:
   - `gpd permissions users list`
   - `gpd permissions grants create`
-  - `gpd permissions grants create --package com.milcgroup.one`
+  - `gpd permissions grants create --package com.example.app2`
 - Observations:
   - Cobra required-flag enforcement could exit without structured output.
 - Improvements applied:
@@ -265,7 +265,7 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
   - `gpd publish rollout`
   - `gpd publish promote`
   - `gpd publish rollback`
-  - `gpd publish deobfuscation upload dummy --package com.milcgroup.one --dry-run`
+  - `gpd publish deobfuscation upload dummy --package com.example.app2 --dry-run`
   - `gpd publish testers get`
 - Observations:
   - Cobra required-flag enforcement could exit without structured output for publish commands.
@@ -302,7 +302,7 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 - Commands:
   - `gpd vitals lmk-rate`
   - `gpd vitals errors counts get`
-  - `gpd vitals errors counts query --package com.milcgroup.one --start-date 2024-01-01 --end-date 2024-01-02`
+  - `gpd vitals errors counts query --package com.example.app2 --start-date 2024-01-01 --end-date 2024-01-02`
 - Observations:
   - Remaining vitals date validation relied on Cobra required flags.
   - Errors counts API responses could return HTML 404s without standardized hints.
@@ -319,8 +319,8 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
   - `gpd reviews get`
   - `gpd publish testers add --track internal`
   - `gpd monetization subscriptions delete dummy`
-  - `gpd purchases voided list --type badtype --package com.milcgroup.one`
-  - `gpd purchases subscriptions revoke --revoke-type badtype --token t --package com.milcgroup.one`
+  - `gpd purchases voided list --type badtype --package com.example.app2`
+  - `gpd purchases subscriptions revoke --revoke-type badtype --token t --package com.example.app2`
 - Observations:
   - Validation errors now consistently include `services` metadata across analytics/reviews/publish/monetization/purchases.
 - Improvements applied:
@@ -330,17 +330,17 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 #### Run: Validation spot checks
 - Commands:
   - `gpd permissions users patch developers/123/users/test@example.com`
-  - `gpd recovery add-targeting 123 --package com.milcgroup.one`
-  - `gpd publish testers add --track internal --package com.milcgroup.one`
-  - `gpd reviews reply --review-id dummy --rate-limit notaduration --text "x" --package com.milcgroup.one`
+  - `gpd recovery add-targeting 123 --package com.example.app2`
+  - `gpd publish testers add --track internal --package com.example.app2`
+  - `gpd reviews reply --review-id dummy --rate-limit notaduration --text "x" --package com.example.app2`
 - Observations:
   - Validation errors now return `services` metadata for permissions, recovery, publish testers, and reviews reply.
 
 #### Run: Vitals error search + testers dry-run
 - Commands:
-  - `gpd vitals errors issues search --package com.milcgroup.one --query "crash" --interval last30Days --page-size 10`
-  - `gpd vitals errors reports search --package com.milcgroup.one --query "ANR" --interval last30Days --page-size 10 --deobfuscate`
-  - `gpd publish testers remove --package com.milcgroup.one --track internal --group "testers@example.com" --dry-run`
+  - `gpd vitals errors issues search --package com.example.app2 --query "crash" --interval last30Days --page-size 10`
+  - `gpd vitals errors reports search --package com.example.app2 --query "ANR" --interval last30Days --page-size 10 --deobfuscate`
+  - `gpd publish testers remove --package com.example.app2 --track internal --group "testers@example.com" --dry-run`
 - Observations:
   - Vitals error searches return structured validation errors with services metadata for invalid query restrictions.
   - Testers dry-run outputs structured result with services metadata.
@@ -350,7 +350,7 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
   - `gpd permissions grants patch`
   - `gpd reviews response delete`
   - `gpd monetization offers batchUpdate dummy dummy`
-  - `gpd purchases subscriptions revoke --token t --package com.milcgroup.one`
+  - `gpd purchases subscriptions revoke --token t --package com.example.app2`
 - Observations:
   - Validation errors return `services` metadata across these commands.
 
@@ -375,10 +375,10 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 
 #### Run: Publish happy path (upload -> release -> rollout -> status)
 - Commands:
-  - `gpd publish upload ./artifacts/app.aab --package com.milcgroup.one`
-  - `gpd publish release --package com.milcgroup.one --track production --status inProgress --version-code <version-code>`
-  - `gpd publish rollout --package com.milcgroup.one --track production --percentage 10`
-  - `gpd publish status --package com.milcgroup.one --track production`
+  - `gpd publish upload ./artifacts/app.aab --package com.example.app2`
+  - `gpd publish release --package com.example.app2 --track production --status inProgress --version-code <version-code>`
+  - `gpd publish rollout --package com.example.app2 --track production --percentage 10`
+  - `gpd publish status --package com.example.app2 --track production`
 - Observations:
   - Pending execution (requires a real AAB, version code, and production track).
 - Improvements applied:
@@ -387,10 +387,10 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 
 #### Run: Monetization happy path (create/update + list/get)
 - Commands:
-  - `gpd monetization products create --package com.milcgroup.one --product-id gpd.test.product --type managed --default-price 990000 --status active`
-  - `gpd monetization products update gpd.test.product --package com.milcgroup.one --default-price 1990000 --status active`
-  - `gpd monetization products list --package com.milcgroup.one --page-size 1`
-  - `gpd monetization products get gpd.test.product --package com.milcgroup.one`
+  - `gpd monetization products create --package com.example.app2 --product-id gpd.test.product --type managed --default-price 990000 --status active`
+  - `gpd monetization products update gpd.test.product --package com.example.app2 --default-price 1990000 --status active`
+  - `gpd monetization products list --package com.example.app2 --page-size 1`
+  - `gpd monetization products get gpd.test.product --package com.example.app2`
 - Observations:
   - Pending execution (requires a real package with monetization access).
 - Improvements applied:
@@ -399,11 +399,11 @@ Purpose: Track CLI runs and improvement opportunities discovered during testing.
 
 #### Run: Reviews lifecycle (list -> get -> reply -> response get/delete)
 - Commands:
-  - `gpd reviews list --package com.milcgroup.one --page-size 1 --include-review-text`
-  - `gpd reviews get --package com.milcgroup.one --review-id <review-id>`
-  - `gpd reviews reply --package com.milcgroup.one --review-id <review-id> --text "Thanks for the feedback!"`
-  - `gpd reviews response get --package com.milcgroup.one --review-id <review-id>`
-  - `gpd reviews response delete --package com.milcgroup.one --review-id <review-id>`
+  - `gpd reviews list --package com.example.app2 --page-size 1 --include-review-text`
+  - `gpd reviews get --package com.example.app2 --review-id <review-id>`
+  - `gpd reviews reply --package com.example.app2 --review-id <review-id> --text "Thanks for the feedback!"`
+  - `gpd reviews response get --package com.example.app2 --review-id <review-id>`
+  - `gpd reviews response delete --package com.example.app2 --review-id <review-id>`
 - Observations:
   - Pending execution (requires a valid review ID and reply permissions).
 - Improvements applied:

@@ -40,6 +40,7 @@ const (
 // MonitorCmd contains monitoring and alerting commands.
 type MonitorCmd struct {
 	Watch     MonitorWatchCmd     `cmd:"" help:"Continuous vitals monitoring with threshold alerts"`
+	Rollout   MonitorRolloutCmd   `cmd:"" help:"Monitor track rollout state and app vitals"`
 	Anomalies MonitorAnomaliesCmd `cmd:"" help:"Detect statistical anomalies in vitals metrics"`
 	Dashboard MonitorDashboardCmd `cmd:"" help:"Generate monitoring dashboard data"`
 	Report    MonitorReportCmd    `cmd:"" help:"Generate scheduled monitoring reports"`

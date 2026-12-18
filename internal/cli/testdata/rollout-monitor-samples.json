@@ -1,0 +1,44 @@
+[
+  {
+    "track": "production",
+    "release": {
+      "name": "Release 42",
+      "status": "inProgress",
+      "versionCodes": ["4200", "4201"],
+      "rolloutPercentage": 10
+    },
+    "crashRate": 0.004,
+    "anrRate": 0.001,
+    "errorCount": 12,
+    "dataWindowStart": "2026-12-08",
+    "dataWindowEnd": "2026-12-15"
+  },
+  {
+    "track": "production",
+    "release": {
+      "name": "Release 42",
+      "status": "inProgress",
+      "versionCodes": ["4200", "4201"],
+      "rolloutPercentage": 10
+    },
+    "crashRate": 0.025,
+    "anrRate": 0.001,
+    "errorCount": 12,
+    "dataWindowStart": "2026-12-08",
+    "dataWindowEnd": "2026-12-15"
+  },
+  {
+    "track": "production",
+    "release": {
+      "name": "Release 42",
+      "status": "inProgress",
+      "versionCodes": ["4200", "4201"],
+      "rolloutPercentage": 10
+    },
+    "crashRate": null,
+    "anrRate": 0.001,
+    "errorCount": 12,
+    "dataWindowStart": "2026-12-08",
+    "dataWindowEnd": "2026-12-15"
+  }
+]

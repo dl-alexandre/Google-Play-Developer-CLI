@@ -5,12 +5,13 @@ This guide demonstrates how to set up continuous monitoring, anomaly detection, 
 ## Table of Contents
 
 1. [Overview](#overview)
-2. [Continuous Vitals Monitoring](#continuous-vitals-monitoring)
-3. [Anomaly Detection](#anomaly-detection)
-4. [Monitoring Dashboards](#monitoring-dashboards)
-5. [Scheduled Health Reports](#scheduled-health-reports)
-6. [Alerting and Notifications](#alerting-and-notifications)
-7. [Best Practices](#best-practices)
+2. [Rollout Monitoring](#rollout-monitoring)
+3. [Continuous Vitals Monitoring](#continuous-vitals-monitoring)
+4. [Anomaly Detection](#anomaly-detection)
+5. [Monitoring Dashboards](#monitoring-dashboards)
+6. [Scheduled Health Reports](#scheduled-health-reports)
+7. [Alerting and Notifications](#alerting-and-notifications)
+8. [Best Practices](#best-practices)
 
 ---
 
@@ -29,11 +30,43 @@ The `gpd monitor` commands provide comprehensive monitoring capabilities for And
 ```
 gpd monitor
 ├── watch      # Continuous vitals monitoring with threshold alerts
+├── rollout    # Read track rollout state and app vitals
 ├── anomalies  # Detect statistical anomalies in vitals metrics
 ├── dashboard  # Generate monitoring dashboard data
 ├── report     # Generate scheduled monitoring reports
 └── webhooks   # Manage monitoring webhooks
 ```
+
+## Rollout Monitoring
+
+Use `gpd monitor rollout` to sample the current track release alongside crash,
+ANR, and error metrics. The default duration is `0`, which performs one sample
+without waiting. A longer run polls at the configured interval:
+
+```bash
+gpd monitor rollout \
+  --package com.example.app \
+  --track production \
+  --duration 2h \
+  --check-interval 10m \
+  --crash-threshold 0.01 \
+  --anr-threshold 0.005 \
+  --error-threshold 100 \
+  --alert-on-breaches
+```
+
+The report includes the selected track's release status, version codes and
+rollout percentage when Play provides one. Vitals are filtered to the selected
+release's version codes when available; Play does not expose the rollout user
+cohort as a reporting dimension. Metrics use the seven-day window ending two
+days before the sample. If the track has no version codes or Play returns no
+matching metric data, the check is `unknown` instead of reporting a healthy
+zero. `--alert-on-breaches` adds a warning to the command output; it does not
+send an external notification.
+`--exit-on-degradation` returns a non-zero error after printing the report.
+
+`gpd automation monitor` uses the same live monitor. Add `--dry-run` to print
+the monitoring plan without contacting Play.
 
 ---
 

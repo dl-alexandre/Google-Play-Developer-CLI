@@ -541,132 +541,27 @@ type AutomationMonitorCmd struct {
 	CheckInterval     time.Duration `help:"Interval between health checks" default:"5m"`
 	CrashThreshold    float64       `help:"Crash rate threshold (0.0-1.0)" default:"0.01"`
 	AnrThreshold      float64       `help:"ANR rate threshold (0.0-1.0)" default:"0.005"`
-	ErrorThreshold    float64       `help:"Error rate threshold (0.0-1.0)" default:"0.02"`
-	AutoAlert         bool          `help:"Send alert if thresholds exceeded"`
+	ErrorThreshold    float64       `help:"Error count threshold across the reported window" default:"100"`
+	AutoAlert         bool          `help:"Include an output warning if thresholds are exceeded (no external alert is sent)"`
 	ExitOnDegradation bool          `help:"Exit with error if health degrades"`
 	DryRun            bool          `help:"Show monitoring plan without executing"`
 }
 
 // Run executes the monitor command.
 func (cmd *AutomationMonitorCmd) Run(globals *Globals) error {
-	if err := requirePackage(globals.Package); err != nil {
-		return err
+	if globals == nil {
+		globals = &Globals{}
 	}
-
-	if !api.IsValidTrack(cmd.Track) {
-		return errors.ErrTrackInvalid
-	}
-
-	plan := map[string]interface{}{
-		"track":             cmd.Track,
-		"duration":          cmd.Duration.String(),
-		"checkInterval":     cmd.CheckInterval.String(),
-		"crashThreshold":    cmd.CrashThreshold,
-		"anrThreshold":      cmd.AnrThreshold,
-		"errorThreshold":    cmd.ErrorThreshold,
-		"autoAlert":         cmd.AutoAlert,
-		"exitOnDegradation": cmd.ExitOnDegradation,
-	}
-
-	if cmd.DryRun {
-		return outputResult(output.NewResult(map[string]interface{}{
-			"monitoringPlan": plan,
-		}).WithNoOp("dry-run mode"), globals.Output, globals.Pretty)
-	}
-
-	checkCount := int(cmd.Duration / cmd.CheckInterval)
-	checks := make([]map[string]interface{}, 0, checkCount)
-	degradations := 0
-
-	startTime := time.Now()
-	ticker := time.NewTicker(cmd.CheckInterval)
-	defer ticker.Stop()
-
-	for i := 0; i < checkCount; i++ {
-		if globals.Verbose {
-			fmt.Fprintf(os.Stderr, "Monitoring check %d/%d for %s track\n", i+1, checkCount, cmd.Track)
-		}
-
-		health := cmd.checkReleaseHealth(globals)
-		{
-			check := map[string]interface{}{
-				"timestamp": time.Now().Format(time.RFC3339),
-				"crashRate": health.CrashRate,
-				"anrRate":   health.AnrRate,
-				"errorRate": health.ErrorRate,
-				"status":    "healthy",
-			}
-
-			if health.CrashRate > cmd.CrashThreshold {
-				check["status"] = statusDegraded
-				check["degradation"] = "crash_rate"
-				degradations++
-				if cmd.AutoAlert {
-					check["alerted"] = true
-				}
-			}
-
-			if health.AnrRate > cmd.AnrThreshold {
-				check["status"] = statusDegraded
-				check["degradation"] = "anr_rate"
-				degradations++
-			}
-
-			checks = append(checks, check)
-		}
-
-		if i < checkCount-1 {
-			<-ticker.C
-		}
-	}
-
-	elapsed := time.Since(startTime)
-	status := "healthy"
-	if degradations > 0 {
-		status = statusDegraded
-	}
-
-	result := output.NewResult(map[string]interface{}{
-		"monitoring": map[string]interface{}{
-			"track":           cmd.Track,
-			"duration":        elapsed.String(),
-			"checksPerformed": len(checks),
-			"status":          status,
-			"degradations":    degradations,
-			"thresholds": map[string]float64{
-				"crash": cmd.CrashThreshold,
-				"anr":   cmd.AnrThreshold,
-				"error": cmd.ErrorThreshold,
-			},
-			"checks": checks,
-		},
-	}).WithServices("automation", "monitor")
-
-	if degradations > 0 && cmd.ExitOnDegradation {
-		return errors.NewAPIError(errors.CodeGeneralError, "release health degraded during monitoring").
-			WithDetails(map[string]interface{}{
-				"degradations": degradations,
-				"thresholds": map[string]float64{
-					"crash": cmd.CrashThreshold,
-					"anr":   cmd.AnrThreshold,
-					"error": cmd.ErrorThreshold,
-				},
-			})
-	}
-
-	return outputResult(result, globals.Output, globals.Pretty)
-}
-
-type healthMetrics struct {
-	CrashRate float64
-	AnrRate   float64
-	ErrorRate float64
-}
-
-func (cmd *AutomationMonitorCmd) checkReleaseHealth(_ *Globals) *healthMetrics {
-	return &healthMetrics{
-		CrashRate: 0.001,
-		AnrRate:   0.0005,
-		ErrorRate: 0.005,
-	}
+	return (&MonitorRolloutCmd{
+		Track:             cmd.Track,
+		Duration:          cmd.Duration,
+		CheckInterval:     cmd.CheckInterval,
+		CrashThreshold:    cmd.CrashThreshold,
+		AnrThreshold:      cmd.AnrThreshold,
+		ErrorThreshold:    cmd.ErrorThreshold,
+		AlertOnBreaches:   cmd.AutoAlert,
+		ExitOnDegradation: cmd.ExitOnDegradation,
+		DryRun:            cmd.DryRun,
+		Format:            globals.Output,
+	}).Run(globals)
 }

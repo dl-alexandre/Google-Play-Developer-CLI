@@ -1,6 +1,7 @@
 package cli
 
 import (
+	fleetcmd "github.com/dl-alexandre/Google-Play-Developer-CLI/internal/fleetcmd"
 	"github.com/dl-alexandre/cli-tools/update"
 	"github.com/dl-alexandre/cli-tools/version"
 )
@@ -36,5 +37,9 @@ func (c *UpdateCheckCmd) Run(globals *Globals) error {
 
 // AutoUpdateCheck starts the shared non-blocking update check.
 func AutoUpdateCheck(cacheDir string) {
+	if !fleetcmd.AllowNotice() {
+		return
+	}
+
 	updateChecker(cacheDir).AutoCheck()
 }

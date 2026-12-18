@@ -1094,33 +1094,6 @@ func TestAutomationMonitorCmd_DryRun(t *testing.T) {
 	}
 }
 
-func TestAutomationMonitorCmd_checkReleaseHealth(t *testing.T) {
-	cmd := &AutomationMonitorCmd{}
-	globals := &Globals{}
-
-	health := cmd.checkReleaseHealth(globals)
-
-	if health == nil {
-		t.Fatal("Expected health metrics, got nil")
-	}
-
-	// Check that the default values are reasonable
-	if health.CrashRate < 0 {
-		t.Errorf("CrashRate should be non-negative, got %f", health.CrashRate)
-	}
-	if health.AnrRate < 0 {
-		t.Errorf("AnrRate should be non-negative, got %f", health.AnrRate)
-	}
-	if health.ErrorRate < 0 {
-		t.Errorf("ErrorRate should be non-negative, got %f", health.ErrorRate)
-	}
-
-	// Default values should be below thresholds
-	if health.CrashRate > 0.01 {
-		t.Logf("Note: Default CrashRate %f is above typical threshold", health.CrashRate)
-	}
-}
-
 // ============================================================================
 // Test Edge Cases and Integration
 // ============================================================================

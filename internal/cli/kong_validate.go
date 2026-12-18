@@ -1,13 +1,13 @@
 package cli
 
 import (
+	"archive/zip"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"google.golang.org/api/androidpublisher/v3"
 
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/api"
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/errors"
@@ -28,7 +28,7 @@ type ValidateCmd struct {
 
 // validatePackageAccessProbe is the network probe used by validate --network.
 // Defaults to probePackageAccess; tests may override.
-var validatePackageAccessProbe = probePackageAccess
+var validatePackageAccessProbe = defaultValidatePackageAccessProbe
 
 // validateTrackProbe lists tracks for a package (injectable for tests).
 var validateTrackProbe = defaultValidateTrackProbe
@@ -61,6 +61,20 @@ func (cmd *ValidateCmd) Run(globals *Globals) error {
 			Status:  "pass",
 			Message: fmt.Sprintf("package=%s", pkg),
 		})
+		if !validAndroidPackageName(pkg) {
+			checks = append(checks, readinessCheck{
+				Name:           "package.format",
+				Status:         "fail",
+				Message:        fmt.Sprintf("%q is not a valid Android application ID", pkg),
+				Recommendation: "Use a dotted package name with at least two non-empty identifier segments",
+			})
+		} else {
+			checks = append(checks, readinessCheck{
+				Name:    "package.format",
+				Status:  "pass",
+				Message: "package name format is valid",
+			})
+		}
 	}
 
 	// Track validity
@@ -83,9 +97,10 @@ func (cmd *ValidateCmd) Run(globals *Globals) error {
 		checks = append(checks, validateArtifactFile(cmd.File)...)
 	} else {
 		checks = append(checks, readinessCheck{
-			Name:    "artifact",
-			Status:  "skip",
-			Message: "no --file provided; skipped local artifact checks",
+			Name:           "artifact",
+			Status:         "warn",
+			Message:        "no --file provided; artifact checks were not run",
+			Recommendation: "Pass --file with the APK or AAB you plan to publish for local archive checks",
 		})
 	}
 
@@ -224,6 +239,18 @@ func (cmd *ValidateCmd) runNetworkPackageAccessCheck(globals *Globals, pkg strin
 	}
 }
 
+func defaultValidatePackageAccessProbe(ctx context.Context, globals *Globals, pkg string) error {
+	client, err := createAPIClient(ctx, globals)
+	if err != nil {
+		return err
+	}
+	svc, err := client.AndroidPublisher()
+	if err != nil {
+		return err
+	}
+	return withTemporaryEdit(ctx, client, svc, pkg, func(string) error { return nil })
+}
+
 // runNetworkTrackCheck verifies the target track is visible via the Publisher API.
 func (cmd *ValidateCmd) runNetworkTrackCheck(globals *Globals, pkg string) readinessCheck {
 	const name = "network.track"
@@ -333,25 +360,21 @@ func defaultValidateTrackProbe(ctx context.Context, globals *Globals, pkg string
 	if err != nil {
 		return nil, err
 	}
-	// Disposable edit to list tracks (Play requires an edit for track list).
-	edit, err := svc.Edits.Insert(pkg, &androidpublisher.AppEdit{}).Context(ctx).Do()
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		_ = svc.Edits.Delete(pkg, edit.Id).Context(ctx).Do()
-	}()
-	resp, err := svc.Edits.Tracks.List(pkg, edit.Id).Context(ctx).Do()
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, len(resp.Tracks))
-	for _, t := range resp.Tracks {
-		if t != nil && t.Track != "" {
-			out = append(out, t.Track)
+	out := make([]string, 0)
+	err = withTemporaryEdit(ctx, client, svc, pkg, func(editID string) error {
+		resp, listErr := svc.Edits.Tracks.List(pkg, editID).Context(ctx).Do()
+		if listErr != nil {
+			return listErr
 		}
-	}
-	return out, nil
+		out = make([]string, 0, len(resp.Tracks))
+		for _, track := range resp.Tracks {
+			if track != nil && track.Track != "" {
+				out = append(out, track.Track)
+			}
+		}
+		return nil
+	})
+	return out, err
 }
 
 func defaultValidateListingProbe(ctx context.Context, globals *Globals, pkg string) (string, error) {
@@ -363,26 +386,25 @@ func defaultValidateListingProbe(ctx context.Context, globals *Globals, pkg stri
 	if err != nil {
 		return "", err
 	}
-	edit, err := svc.Edits.Insert(pkg, &androidpublisher.AppEdit{}).Context(ctx).Do()
-	if err != nil {
-		return "", err
-	}
-	defer func() {
-		_ = svc.Edits.Delete(pkg, edit.Id).Context(ctx).Do()
-	}()
-	// Prefer en-US; fall back to first listing if present.
-	listing, err := svc.Edits.Listings.Get(pkg, edit.Id, "en-US").Context(ctx).Do()
-	if err == nil && listing != nil {
-		return listing.Title, nil
-	}
-	list, lerr := svc.Edits.Listings.List(pkg, edit.Id).Context(ctx).Do()
-	if lerr != nil {
-		return "", err
-	}
-	if list == nil || len(list.Listings) == 0 {
-		return "", fmt.Errorf("no store listings found")
-	}
-	return list.Listings[0].Title, nil
+	var title string
+	err = withTemporaryEdit(ctx, client, svc, pkg, func(editID string) error {
+		// Prefer en-US; fall back to the first listing if present.
+		listing, getErr := svc.Edits.Listings.Get(pkg, editID, "en-US").Context(ctx).Do()
+		if getErr == nil && listing != nil {
+			title = listing.Title
+			return nil
+		}
+		list, listErr := svc.Edits.Listings.List(pkg, editID).Context(ctx).Do()
+		if listErr != nil {
+			return listErr
+		}
+		if list == nil || len(list.Listings) == 0 {
+			return fmt.Errorf("no store listings found")
+		}
+		title = list.Listings[0].Title
+		return nil
+	})
+	return title, err
 }
 
 func pkgOrPlaceholder(pkg string) string {
@@ -444,5 +466,80 @@ func validateArtifactFile(path string) []readinessCheck {
 			Message: fmt.Sprintf("%d bytes", info.Size()),
 		})
 	}
+	if info.Size() > 0 && (ext == ".aab" || ext == ".apk") {
+		out = append(out, validateArtifactContainer(path, ext))
+	}
 	return out
+}
+
+func validateArtifactContainer(path, ext string) readinessCheck {
+	name := "AndroidManifest.xml"
+	if ext == ".aab" {
+		name = "base/manifest/AndroidManifest.xml"
+	}
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		return readinessCheck{
+			Name:           "artifact.container",
+			Status:         "fail",
+			Message:        fmt.Sprintf("file is not a readable %s archive: %v", strings.TrimPrefix(ext, "."), err),
+			Recommendation: "Build a valid APK/AAB archive before publishing",
+		}
+	}
+	defer archive.Close()
+
+	for _, entry := range archive.File {
+		if entry.Name != name {
+			continue
+		}
+		file, openErr := entry.Open()
+		if openErr != nil {
+			return readinessCheck{Name: "artifact.container", Status: "fail", Message: fmt.Sprintf("cannot read %s: %v", name, openErr)}
+		}
+		bytesRead, readErr := io.Copy(io.Discard, file)
+		closeErr := file.Close()
+		if readErr != nil || closeErr != nil {
+			return readinessCheck{Name: "artifact.container", Status: "fail", Message: fmt.Sprintf("cannot verify %s contents: %v", name, firstError(readErr, closeErr))}
+		}
+		if bytesRead == 0 {
+			return readinessCheck{Name: "artifact.container", Status: "fail", Message: fmt.Sprintf("%s is empty", name)}
+		}
+		return readinessCheck{Name: "artifact.container", Status: "pass", Message: fmt.Sprintf("archive contains a readable %s", name)}
+	}
+	return readinessCheck{
+		Name:           "artifact.container",
+		Status:         "fail",
+		Message:        fmt.Sprintf("archive is missing %s", name),
+		Recommendation: "Build the APK/AAB with its Android manifest and re-run validation",
+	}
+}
+
+func firstError(primary, secondary error) error {
+	if primary != nil {
+		return primary
+	}
+	return secondary
+}
+
+func validAndroidPackageName(pkg string) bool {
+	parts := strings.Split(pkg, ".")
+	if len(parts) < 2 {
+		return false
+	}
+	for _, part := range parts {
+		if part == "" || !isASCIILetter(part[0]) {
+			return false
+		}
+		for i := 1; i < len(part); i++ {
+			c := part[i]
+			if !isASCIILetter(c) && (c < '0' || c > '9') && c != '_' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func isASCIILetter(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }

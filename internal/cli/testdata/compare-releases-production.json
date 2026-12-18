@@ -1,0 +1,16 @@
+{
+  "track": "production",
+  "releases": [
+    {
+      "name": "Release 42",
+      "status": "inProgress",
+      "versionCodes": ["4200", "4201"],
+      "userFraction": 0.1,
+      "inAppUpdatePriority": 3
+    },
+    {
+      "status": "completed",
+      "versionCodes": ["4100"]
+    }
+  ]
+}

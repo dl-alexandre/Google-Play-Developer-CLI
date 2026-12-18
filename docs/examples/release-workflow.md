@@ -16,6 +16,29 @@ This guide maps App Store Connect (ASC) submit and versions workflows to Google 
 
 ## Common workflows
 
+### Check release readiness
+
+Run local checks before publishing. Include the artifact to verify its archive
+and manifest entry:
+
+```bash
+gpd validate --package com.example.app --file ./app.aab --track internal --strict
+```
+
+Opt in to package access, track, and listing probes when credentials are
+available:
+
+```bash
+gpd validate --package com.example.app --file ./app.aab --track production --network --strict
+```
+
+The network probes create and delete temporary edits to read Play data; they
+do not update a track or commit an edit. The report checks package-name format,
+track choice, file type, archive readability, and the expected manifest path.
+It does not validate signing, fully decode the Android manifest, compare the
+artifact package ID with `--package`, or replace Play's server-side release
+validation.
+
 ### Draft and promote to production
 
 1. Upload the build.
@@ -58,6 +81,31 @@ gpd publish rollback --package com.example.app --track production --confirm --ve
 ```bash
 gpd publish status --package com.example.app --track production
 ```
+
+Compare current release state across apps on the same track:
+
+```bash
+gpd compare releases \
+  --packages com.example.app com.example.other \
+  --track production \
+  --limit 10
+```
+
+This is a current track snapshot. Play's track response has no release date, so
+the command does not produce a release timeline or date-filtered history.
+
+Monitor the selected rollout and app-wide vitals with one sample or a polling
+window:
+
+```bash
+gpd monitor rollout --package com.example.app --track production
+gpd monitor rollout --package com.example.app --track production --duration 2h --check-interval 10m --alert-on-breaches
+```
+
+Vitals are filtered to version codes on the selected release, but Play does
+not expose rollout cohort membership. Missing values are reported as
+`unknown`; `--alert-on-breaches` marks the output and sends no external
+notification.
 
 ## Decision paths
 

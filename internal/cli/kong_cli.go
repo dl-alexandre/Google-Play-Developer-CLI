@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
-
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/cache"
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/cli/outfmt"
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/config"
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/errors"
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/extensions"
+	fleetcmd "github.com/dl-alexandre/Google-Play-Developer-CLI/internal/fleetcmd"
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/logging"
 )
 
@@ -165,10 +165,10 @@ func RunKongCLI() int {
 		if stderrors.As(err, &apiErr) {
 			// Print the error before exiting: without this an APIError exits
 			// with only a status code and no message (a silent failure).
-			fmt.Fprintf(os.Stderr, "Error: %v\n", apiErr)
+			fleetcmd.Report(apiErr, cli.Output == "json")
 			return apiErr.ExitCode()
 		}
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		fleetcmd.Report(err, cli.Output == "json")
 		return errors.ExitGeneralError
 	}
 

@@ -26,7 +26,7 @@ const (
 type CompareCmd struct {
 	Vitals        CompareVitalsCmd        `cmd:"" help:"Compare vitals metrics across multiple apps"`
 	Reviews       CompareReviewsCmd       `cmd:"" help:"Compare review metrics across apps"`
-	Releases      CompareReleasesCmd      `cmd:"" help:"Compare release history across apps"`
+	Releases      CompareReleasesCmd      `cmd:"" help:"Compare current track releases across apps"`
 	Subscriptions CompareSubscriptionsCmd `cmd:"" help:"Compare subscription metrics"`
 }
 
@@ -381,11 +381,10 @@ func (cmd *CompareReviewsCmd) Run(globals *Globals) error {
 		WithServices("androidpublisher"))
 }
 
-// CompareReleasesCmd compares release history across apps.
+// CompareReleasesCmd compares the current track snapshot across apps.
 type CompareReleasesCmd struct {
 	Packages []string `help:"Package names to compare (repeatable)" required:""`
 	Track    string   `help:"Track to compare" default:"production" enum:"internal,alpha,beta,production"`
-	Since    string   `help:"Compare releases since this date"`
 	Limit    int      `help:"Maximum releases per app" default:"10"`
 }
 
@@ -393,7 +392,6 @@ type CompareReleasesCmd struct {
 type compareReleasesResult struct {
 	Track        string                   `json:"track"`
 	Apps         []compareReleasesAppData `json:"apps"`
-	Timeline     []compareReleaseEvent    `json:"timeline"`
 	ComparisonAt time.Time                `json:"comparisonAt"`
 }
 
@@ -402,24 +400,16 @@ type compareReleasesAppData struct {
 	Package       string               `json:"package"`
 	ReleaseCount  int                  `json:"releaseCount"`
 	LatestVersion string               `json:"latestVersion,omitempty"`
-	LatestDate    string               `json:"latestDate,omitempty"`
 	Releases      []compareReleaseInfo `json:"releases"`
 }
 
 // compareReleaseInfo represents a single release.
 type compareReleaseInfo struct {
-	VersionCodes []string `json:"versionCodes"`
-	Status       string   `json:"status"`
-	Date         string   `json:"date,omitempty"`
-	Name         string   `json:"name,omitempty"`
-}
-
-// compareReleaseEvent represents an event on the timeline.
-type compareReleaseEvent struct {
-	Date    string `json:"date"`
-	Package string `json:"package"`
-	Release string `json:"release"`
-	Type    string `json:"type"`
+	VersionCodes        []string `json:"versionCodes"`
+	Status              string   `json:"status"`
+	Name                string   `json:"name,omitempty"`
+	RolloutPercentage   *float64 `json:"rolloutPercentage,omitempty"`
+	InAppUpdatePriority int64    `json:"inAppUpdatePriority,omitempty"`
 }
 
 // Run executes the compare releases command.
@@ -427,16 +417,18 @@ func (cmd *CompareReleasesCmd) Run(globals *Globals) error {
 	if len(cmd.Packages) < 2 {
 		return errors.NewAPIError(errors.CodeValidationError, "at least 2 packages are required for comparison")
 	}
-
-	// Create authenticated API client
-	ctx := context.Background()
-	authMgr := newAuthManager()
-	creds, err := authMgr.Authenticate(ctx, globals.KeyPath)
-	if err != nil {
-		return err
+	if !api.IsValidTrack(cmd.Track) {
+		return errors.ErrTrackInvalid
+	}
+	if cmd.Limit < 0 {
+		return errors.NewAPIError(errors.CodeValidationError, "release limit must be zero or greater")
 	}
 
-	client, err := api.NewClient(ctx, creds.TokenSource, api.WithTimeout(globals.Timeout))
+	ctx := globals.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	client, err := createAPIClient(ctx, globals)
 	if err != nil {
 		return err
 	}
@@ -451,7 +443,6 @@ func (cmd *CompareReleasesCmd) Run(globals *Globals) error {
 	result := &compareReleasesResult{
 		Track:        cmd.Track,
 		Apps:         make([]compareReleasesAppData, 0, len(cmd.Packages)),
-		Timeline:     make([]compareReleaseEvent, 0),
 		ComparisonAt: time.Now(),
 	}
 
@@ -461,115 +452,89 @@ func (cmd *CompareReleasesCmd) Run(globals *Globals) error {
 			Releases: make([]compareReleaseInfo, 0),
 		}
 
-		if err := client.Acquire(ctx); err != nil {
-			return err
-		}
-
-		// Create temporary edit
-		var edit *androidpublisher.AppEdit
-		err = client.DoWithRetry(ctx, func() error {
-			edit, err = svc.Edits.Insert(pkg, &androidpublisher.AppEdit{}).Context(ctx).Do()
-			return err
-		})
-		if err != nil {
-			client.Release()
-			return errors.NewAPIError(errors.CodeGeneralError,
-				fmt.Sprintf("failed to create edit for %s: %v", pkg, err))
-		}
-
-		editID := edit.Id
-
-		// Get track info
 		var track *androidpublisher.Track
-		err = client.DoWithRetry(ctx, func() error {
-			track, err = svc.Edits.Tracks.Get(pkg, editID, cmd.Track).Context(ctx).Do()
-			return err
+		err = withTemporaryEdit(ctx, client, svc, pkg, func(editID string) error {
+			var getErr error
+			track, getErr = svc.Edits.Tracks.Get(pkg, editID, cmd.Track).Context(ctx).Do()
+			return getErr
 		})
-
-		// Clean up the temporary edit
-		_ = client.DoWithRetry(ctx, func() error {
-			return svc.Edits.Delete(pkg, editID).Context(ctx).Do()
-		})
-
-		client.Release()
-
 		if err != nil {
 			return errors.NewAPIError(errors.CodeGeneralError,
-				fmt.Sprintf("failed to get track for %s: %v", pkg, err))
+				fmt.Sprintf("failed to read track %s for %s: %v", cmd.Track, pkg, err))
 		}
 
-		// Process releases from the track
-		if track != nil && track.Releases != nil {
-			count := 0
-			for _, release := range track.Releases {
-				if cmd.Limit > 0 && count >= cmd.Limit {
-					break
-				}
-
-				versionCodes := make([]string, 0, len(release.VersionCodes))
-				for _, vc := range release.VersionCodes {
-					versionCodes = append(versionCodes, fmt.Sprintf("%d", vc))
-				}
-
-				releaseInfo := compareReleaseInfo{
-					VersionCodes: versionCodes,
-					Status:       release.Status,
-					Name:         release.Name,
-				}
-
-				appData.Releases = append(appData.Releases, releaseInfo)
-				count++
-
-				// Build timeline events
-				eventType := "release"
-				switch release.Status {
-				case statusInProgress:
-					eventType = "rollout"
-				case statusHalted:
-					eventType = statusHalted
-				}
-
-				releaseName := release.Name
-				if releaseName == "" {
-					if len(versionCodes) > 0 {
-						releaseName = "v" + versionCodes[0]
-					} else {
-						releaseName = "v"
-					}
-				}
-
-				result.Timeline = append(result.Timeline, compareReleaseEvent{
-					Date:    time.Now().Format("2006-01-02"),
-					Package: pkg,
-					Release: releaseName,
-					Type:    eventType,
-				})
-			}
-			appData.ReleaseCount = count
-
-			// Set latest version from the first release (most recent)
-			if len(track.Releases) > 0 {
-				latest := track.Releases[0]
-				if len(latest.VersionCodes) > 0 {
-					appData.LatestVersion = fmt.Sprintf("%d", latest.VersionCodes[0])
-				}
-				if latest.Name != "" {
-					appData.LatestVersion = latest.Name
-				}
-			}
-		}
+		appData = buildCompareReleaseAppData(pkg, track, cmd.Limit)
 
 		result.Apps = append(result.Apps, appData)
 	}
 
-	// Sort timeline by date
-	sort.Slice(result.Timeline, func(i, j int) bool {
-		return result.Timeline[i].Date > result.Timeline[j].Date
-	})
-
 	return writeOutput(globals, output.NewResult(result).
 		WithDuration(time.Since(startTime)).
 		WithServices("androidpublisher"))
+}
+
+// buildCompareReleaseAppData maps the current API track snapshot. The Android
+// Publisher track resource does not include release timestamps, so the
+// comparison intentionally reports current release state instead of inventing
+// a historical timeline.
+func buildCompareReleaseAppData(pkg string, track *androidpublisher.Track, limit int) compareReleasesAppData {
+	app := compareReleasesAppData{
+		Package:  pkg,
+		Releases: make([]compareReleaseInfo, 0),
+	}
+	if track == nil {
+		return app
+	}
+
+	releases := track.Releases
+	if limit > 0 && len(releases) > limit {
+		releases = releases[:limit]
+	}
+	for _, release := range releases {
+		if release == nil {
+			continue
+		}
+		versionCodes := make([]string, 0, len(release.VersionCodes))
+		for _, code := range release.VersionCodes {
+			versionCodes = append(versionCodes, fmt.Sprintf("%d", code))
+		}
+
+		info := compareReleaseInfo{
+			VersionCodes:        versionCodes,
+			Status:              release.Status,
+			Name:                release.Name,
+			InAppUpdatePriority: release.InAppUpdatePriority,
+		}
+		if percentage, ok := compareReleaseRolloutPercentage(release); ok {
+			info.RolloutPercentage = &percentage
+		}
+		app.Releases = append(app.Releases, info)
+	}
+	app.ReleaseCount = len(app.Releases)
+
+	if len(releases) > 0 && releases[0] != nil {
+		latest := releases[0]
+		if latest.Name != "" {
+			app.LatestVersion = latest.Name
+		} else if len(latest.VersionCodes) > 0 {
+			app.LatestVersion = fmt.Sprintf("%d", latest.VersionCodes[0])
+		}
+	}
+	return app
+}
+
+func compareReleaseRolloutPercentage(release *androidpublisher.TrackRelease) (float64, bool) {
+	if release == nil {
+		return 0, false
+	}
+	switch release.Status {
+	case "completed":
+		return 100, true
+	case statusInProgress, statusHalted:
+		return release.UserFraction * 100, true
+	default:
+		return 0, false
+	}
 }
 
 // CompareSubscriptionsCmd compares subscription metrics across apps.

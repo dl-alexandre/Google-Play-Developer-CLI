@@ -1,0 +1,18 @@
+[
+  {
+    "dimensions": [{"dimension": "versionCode", "int64Value": "4200"}],
+    "metrics": [{"metric": "crashRate", "decimalValue": {"value": "0.02"}}]
+  },
+  {
+    "dimensions": [{"dimension": "versionCode", "int64Value": "4201"}],
+    "metrics": [{"metric": "errorReportCount", "decimalValue": {"value": "3"}}]
+  },
+  {
+    "dimensions": [{"dimension": "versionCode", "int64Value": "4200"}],
+    "metrics": [{"metric": "errorReportCount", "decimalValue": {"value": "2"}}]
+  },
+  {
+    "dimensions": [{"dimension": "versionCode", "int64Value": "4199"}],
+    "metrics": [{"metric": "crashRate", "decimalValue": {"value": "0.5"}}]
+  }
+]

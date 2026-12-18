@@ -68,7 +68,7 @@ gpd auth login --key service-account.json
 gpd auth check --package com.example.app
 
 # 3. Upload AAB to internal track – JSON output ready for scripts
-gpd publish upload myapp.aab --package com.example.app --track internal --json
+gpd publish upload myapp.aab --package com.example.app --track internal --output json
 ```
 
 **[Full auth guide →](#authentication)**
@@ -245,14 +245,15 @@ make build
 
 ## Authentication
 
-Create a service account in Google Cloud Console with the Google Play Android Publisher API enabled, then:
+Create a service account in Google Cloud Console with the Google Play Android Publisher API enabled, add it as a user in Play Console with access to the app, then choose one credential source:
 
 ```bash
-# Option 1: Environment variable
-export GPD_SERVICE_ACCOUNT_KEY='{"type": "service_account", ...}'
+# Option 1: Service account JSON in the environment
+export GPD_SERVICE_ACCOUNT_KEY="$(cat /path/to/service-account.json)"
 
-# Option 2: Key file
-gpd --key /path/to/service-account.json auth status
+# Option 2: Save credentials from a key file
+gpd auth login --key /path/to/service-account.json
+gpd auth status
 
 # Option 3: Application Default Credentials
 export GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
@@ -286,20 +287,22 @@ gpd config doctor
 | `--timeout` | Network timeout | 30s |
 | `--key-path` | Service account key file path | - |
 | `--quiet` | Suppress stderr except errors | false |
-| `--verbose` | Verbose output | false |
+| `-v, --verbose` | Enable verbose logging | false |
 | `--profile` | Authentication profile name | - |
 | `--store-tokens` | Token storage: auto, never, secure | auto |
 | `--fields` | JSON field projection (comma-separated paths) | - |
-| `-v, --version` | Print version information | false |
+| `--cache-dir` | Directory for temporary cache data (`GPD_CACHE_DIR`) | - |
+
+Run `gpd version` to print version information.
 
 ### Command Namespaces
 
 #### `gpd auth` - Authentication
 
 ```bash
-gpd auth login [profile] --key-path sa.json   # Service account login (CI-friendly)
-gpd auth init [profile]                       # Alias for auth login
-gpd auth switch <profile>                     # Switch + persist active profile
+gpd auth login ci --key sa.json               # Service account login and save the ci profile
+gpd auth init ci --key sa.json                # Alias for auth login
+gpd auth switch ci                            # Switch + persist active profile
 gpd auth list                                 # List stored profiles
 gpd auth status                               # Check authentication status
 gpd auth check --package com.example.app      # Validate package API access
@@ -350,15 +353,15 @@ gpd publish builds expire-all --package ... --confirm
 # ASC beta-group compatibility workflow
 gpd publish beta-groups list --package ...
 gpd publish beta-groups get internal --package ...
-gpd publish beta-groups add-testers internal --group qa@example.com --package ...
+gpd publish beta-groups add-testers internal --groups qa@example.com --package ...
 
 # Create/update releases
 gpd publish release --package ... --track internal --status draft
-gpd publish release --package ... --track production --status inProgress --version-code 123
+gpd publish release --package ... --track production --status inProgress --version-codes 123
 
 # Release workflow mapping (ASC submit/versions parity)
 gpd publish capabilities
-docs/examples/release-workflow.md
+# See docs/examples/release-workflow.md for the full workflow.
 
 # Manage rollouts
 gpd publish rollout --package ... --track production --percentage 10
@@ -371,11 +374,15 @@ gpd publish status --package ... --track production
 gpd publish tracks --package ...
 gpd publish capabilities
 
+# Compare track state and monitor a rollout
+gpd compare releases --packages com.example.app --packages com.example.other --track production
+gpd monitor rollout --package com.example.app --track production --duration 2h --check-interval 10m
+
 # Store listing
 gpd publish listing update --package ... --locale en-US --title "My App"
 gpd publish listing get --package ...
 gpd publish listing delete --package ... --locale en-US --confirm
-gpd publish listing delete-all --package ... --confirm
+gpd publish listing delete --package ... --all --confirm
 
 # Assets
 gpd publish assets upload ./assets --package ...
@@ -383,7 +390,7 @@ gpd publish assets spec
 
 # Testers
 gpd publish testers list --package ... --track internal
-gpd publish testers add --package ... --track internal --group testers@example.com
+gpd publish testers add --package ... --track internal --groups testers@example.com
 gpd publish testers get --package ... --track internal
 ```
 
@@ -395,25 +402,22 @@ gpd reviews list --package ... --min-rating 1 --max-rating 3
 gpd reviews list --package ... --include-review-text --scan-limit 200
 
 # Reply to reviews
-gpd reviews reply --package ... --review-id abc123 --text "Thank you!"
-gpd reviews reply --package ... --review-id abc123 --template-file reply.txt
+gpd reviews reply abc123 --package ... --text "Thank you!"
+gpd reviews reply abc123 --package ... --template-file reply.txt
 
 # Get a review
-gpd reviews get --review-id abc123
+gpd reviews get abc123 --package ...
 
 # Get the developer response for a review
-gpd reviews response get --review-id abc123
-gpd reviews response for-review --review-id abc123
-
-# View capabilities
-gpd reviews capabilities
+gpd reviews response-get abc123 --package ...
 ```
 
 #### `gpd purchases` - Purchase Verification
 
 ```bash
 # Verify a purchase token
-gpd purchases verify --package ... --token <token> --product-id sku123
+# Set PURCHASE_TOKEN to the token returned by your app first.
+gpd purchases verify --package ... --token "$PURCHASE_TOKEN" --product-id sku123
 
 # View capabilities
 gpd purchases capabilities
@@ -458,70 +462,41 @@ gpd monetization products create --package ... --product-id sku123 --type manage
 gpd monetization subscriptions list --package ...
 
 # Manage offers
-gpd monetization offers list --package ... --subscription-id sub123
-gpd monetization offers get sub123 offer123 --package ...
+gpd monetization offers list sub123 base-plan-id --package ...
+gpd monetization offers get sub123 base-plan-id offer123 --package ...
 
 # Manage base plans
-gpd monetization baseplans list --package ... --subscription-id sub123
-gpd monetization baseplans activate sub123 base-plan-id --package ...
-gpd monetization baseplans deactivate sub123 base-plan-id --package ...
+gpd monetization base-plans activate sub123 base-plan-id --package ...
+gpd monetization base-plans deactivate sub123 base-plan-id --package ...
 ```
 
-#### `gpd customapp` - Custom App Publishing
+#### `gpd custom-app` - Custom App Publishing
 
-```bash
-# Create a custom app
-gpd customapp create --name "My App" --title "My App Title" --category GAMES
-```
+The namespace is present in help, but the current CLI has no custom app
+subcommands implemented.
 
 #### `gpd games` - Play Games Services
 
 ```bash
-# Manage achievements
-gpd games achievements list --package ...
-gpd games achievements get achievement-id --package ...
-
-# Manage events
-gpd games events list --package ...
-gpd games events get event-id --package ...
-
-# Manage scores (leaderboards)
-gpd games scores list --package ... --leaderboard-id leaderboard-id
-
-# Manage player visibility
-gpd games players get --player-id player123
-gpd games players update --player-id player123 --visibility VISIBLE
-
-# Manage applications
-gpd games applications list
-gpd games applications get application-id
-
-# View capabilities
+# Show the operations exposed by this CLI build
 gpd games capabilities
+
+# These commands change player data or visibility.
+gpd games achievements reset achievement-id
+gpd games events reset event-id
+gpd games scores reset leaderboard-id
+gpd games players hide player-id --application-id application-id
+gpd games players unhide player-id --application-id application-id
 ```
 
-#### `gpd grouping` - Play Grouping API
-
-```bash
-# Generate Play Grouping API tokens
-gpd grouping token --package ...
-
-# Generate Recall tokens
-gpd grouping token-recall --package ...
-```
+The `grouping` and `migrate` namespaces are also present in help, but the
+current CLI has no subcommands implemented for them.
 
 #### `gpd integrity` - Play Integrity API
 
 ```bash
-# Decode a Play Integrity token
-gpd integrity decode --token <integrity-token>
-```
-
-#### `gpd migrate` - Metadata Migration
-
-```bash
-# Migrate fastlane supply format
-gpd migrate fastlane /path/to/metadata --package ...
+# Set INTEGRITY_TOKEN to the value returned by your app before running.
+gpd integrity decode "$INTEGRITY_TOKEN"
 ```
 
 #### `gpd permissions` - Permissions Management
@@ -529,16 +504,16 @@ gpd migrate fastlane /path/to/metadata --package ...
 ```bash
 # Manage developer account users
 gpd permissions users list
-gpd permissions users get user123
-gpd permissions users invite --email user@example.com --role viewer
+gpd permissions users add --email user@example.com --role viewer
+gpd permissions users remove --email user@example.com
 
 # Manage app-level permission grants
-gpd permissions grants list --package ...
-gpd permissions grants get grant123 --package ...
-gpd permissions grants create --package ... --user user@example.com --permission release
+gpd permissions grants list --email user@example.com
+gpd permissions grants add --package com.example.app --email user@example.com --grant CAN_REPLY_TO_REVIEWS
+gpd permissions grants remove --package com.example.app --email user@example.com --grant CAN_REPLY_TO_REVIEWS
 
-# View capabilities
-gpd permissions capabilities
+# List supported permission names
+gpd permissions list
 ```
 
 #### `gpd recovery` - App Recovery
@@ -548,19 +523,13 @@ gpd permissions capabilities
 gpd recovery list --package ...
 
 # Create a recovery action
-gpd recovery create --package ... --region us --version-code 123
+gpd recovery create --package com.example.app --type rollback --target 123 --reason "Replace the affected release"
 
-# Deploy a recovery action
-gpd recovery deploy action123 --package ... --confirm
+# Deploy a draft recovery action by its numeric ID
+gpd recovery deploy 123 --package com.example.app
 
 # Cancel a recovery action
-gpd recovery cancel action123 --package ... --confirm
-
-# Add targeting to a recovery action
-gpd recovery add-targeting action123 --package ... --country us
-
-# View capabilities
-gpd recovery capabilities
+gpd recovery cancel 123 --package com.example.app --reason "Recovery no longer needed"
 ```
 
 ---

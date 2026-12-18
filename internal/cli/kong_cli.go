@@ -16,8 +16,8 @@ import (
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/config"
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/errors"
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/extensions"
-	fleetcmd "github.com/dl-alexandre/Google-Play-Developer-CLI/internal/fleetcmd"
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/logging"
+	fleetcmd "github.com/dl-alexandre/cli-tools/command"
 )
 
 // Globals contains all global flags shared across all commands.

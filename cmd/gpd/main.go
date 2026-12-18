@@ -5,7 +5,7 @@ import (
 	"os"
 
 	"github.com/dl-alexandre/Google-Play-Developer-CLI/internal/cli"
-	fleetcmd "github.com/dl-alexandre/Google-Play-Developer-CLI/internal/fleetcmd"
+	fleetcmd "github.com/dl-alexandre/cli-tools/command"
 	cliver "github.com/dl-alexandre/cli-tools/version"
 )
 

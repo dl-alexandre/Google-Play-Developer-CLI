@@ -15,11 +15,13 @@ To regenerate:
 make generate-command-docs
 ```
 
-Generated: 2026-07-17T05:31:40Z
+Generated: 2026-12-18T01:34:44Z
 
 ## Global help
 
 ```
+Automation: --version | schema | doctor --offline | auth status | completion bash | check-update
+Prefix options: --output json (where supported), --dry-run, --no-input, --quiet
 Usage: gpd <command> [flags]
 
 Google Play Developer CLI - A fast, lightweight command-line interface for the
@@ -129,6 +131,7 @@ Commands:
   vitals capabilities              List available vitals metrics
   monitor watch                    Continuous vitals monitoring with threshold
                                    alerts
+  monitor rollout                  Monitor track rollout state and app vitals
   monitor anomalies                Detect statistical anomalies in vitals
                                    metrics
   monitor dashboard                Generate monitoring dashboard data
@@ -256,7 +259,7 @@ Commands:
   bulk tracks                      Update multiple tracks at once
   compare vitals                   Compare vitals metrics across multiple apps
   compare reviews                  Compare review metrics across apps
-  compare releases                 Compare release history across apps
+  compare releases                 Compare current track releases across apps
   compare subscriptions            Compare subscription metrics
   release-mgmt calendar            Show upcoming and past releases
   release-mgmt conflicts           Detect version code conflicts
@@ -559,6 +562,7 @@ Extension Commands:
 - `vitals`
 - `vitals`
 - `vitals`
+- `monitor`
 - `monitor`
 - `monitor`
 - `monitor`

@@ -594,7 +594,9 @@ gpd publish release \
 
 ## Post-Release Monitoring
 
-Monitor release health after deployment with automated health checks.
+Monitor release health after deployment with Play track reads and version-code
+filtered vitals. `gpd automation monitor` uses the same read-only monitor as
+`gpd monitor rollout`. Vitals are not attributed to a rollout user cohort.
 
 ### Basic Post-Release Monitoring
 
@@ -612,27 +614,36 @@ gpd automation monitor \
 ```json
 {
   "data": {
-    "monitoring": {
-      "track": "production",
-      "duration": "2h0m0s",
-      "checksPerformed": 24,
-      "status": "healthy",
-      "degradations": 0,
-      "thresholds": {
-        "crash": 0.01,
-        "anr": 0.005,
-        "error": 0.02
-      },
-      "checks": [
-        {
-          "timestamp": "2024-01-20T10:00:00Z",
-          "crashRate": 0.002,
-          "anrRate": 0.001,
-          "errorRate": 0.005,
-          "status": "healthy"
+    "package": "com.example.app",
+    "track": "production",
+    "status": "healthy",
+    "dataScope": "vitals filtered to selected release version codes; rollout cohort membership is not available",
+    "startedAt": "2024-01-20T10:00:00Z",
+    "duration": "2h0m0s",
+    "pollCount": 24,
+    "thresholds": {
+      "crashRate": 0.01,
+      "anrRate": 0.005,
+      "errorCount": 100
+    },
+    "checks": [
+      {
+        "timestamp": "2024-01-20T10:00:00Z",
+        "release": {
+          "name": "Release 42",
+          "status": "inProgress",
+          "versionCodes": ["4200"],
+          "rolloutPercentage": 10
+        },
+        "crashRate": 0.002,
+        "anrRate": 0.001,
+        "errorCount": 45,
+        "dataWindowStart": "2024-01-11",
+        "dataWindowEnd": "2024-01-18",
+        "healthStatus": "healthy",
+        "breaches": []
         }
       ]
-    }
   }
 }
 ```
@@ -649,7 +660,8 @@ gpd automation monitor \
   --check-interval 10m \
   --crash-threshold 0.005 \
   --anr-threshold 0.003 \
-  --error-threshold 0.01
+  --error-threshold 100 \
+  --alert-on-breaches
 ```
 
 ### Exit on Degradation
@@ -665,41 +677,14 @@ gpd automation monitor \
   --exit-on-degradation
 ```
 
-**On Degradation:**
-```json
-{
-  "data": {
-    "monitoring": {
-      "track": "production",
-      "duration": "45m0s",
-      "checksPerformed": 9,
-      "status": "degraded",
-      "degradations": 1,
-      "thresholds": {
-        "crash": 0.01,
-        "anr": 0.005,
-        "error": 0.02
-      }
-    }
-  },
-  "error": {
-    "code": "GENERAL_ERROR",
-    "message": "release health degraded during monitoring",
-    "details": {
-      "degradations": 1,
-      "thresholds": {
-        "crash": 0.01,
-        "anr": 0.005,
-        "error": 0.02
-      }
-    }
-  }
-}
-```
+The command prints its report and returns a non-zero error if any metric is
+above its threshold. `--error-threshold` is an error-report count across the
+reported window, not an error rate.
 
-### Enable Auto-Alerts
+### Mark Threshold Breaches
 
-Send notifications when thresholds are breached:
+Add a warning to command output when thresholds are breached. This flag does
+not send an external notification:
 
 ```bash
 gpd automation monitor \
@@ -730,14 +715,16 @@ gpd automation monitor \
 {
   "data": {
     "monitoringPlan": {
+      "package": "com.example.app",
       "track": "production",
       "duration": "2h0m0s",
       "checkInterval": "5m0s",
       "crashThreshold": 0.01,
       "anrThreshold": 0.005,
-      "errorThreshold": 0.02,
-      "autoAlert": false,
-      "exitOnDegradation": false
+      "errorThreshold": 100,
+      "alertOnBreaches": false,
+      "exitOnDegradation": false,
+      "dataScope": "vitals filtered to selected release version codes; rollout cohort membership is not available"
     }
   },
   "meta": {
@@ -801,12 +788,12 @@ gpd automation release-notes ... --dry-run
 # Conservative thresholds for production
 --crash-threshold 0.005 \
 --anr-threshold 0.003 \
---error-threshold 0.01
+--error-threshold 100
 
 # Relaxed thresholds for internal testing
 --crash-threshold 0.02 \
 --anr-threshold 0.01 \
---error-threshold 0.05
+--error-threshold 200
 ```
 
 ### 3. Implement Gradual Rollouts

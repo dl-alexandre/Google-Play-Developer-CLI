@@ -7,7 +7,7 @@ This guide demonstrates how to compare metrics across multiple Google Play apps,
 1. [Overview](#overview)
 2. [Vitals Comparison](#vitals-comparison)
 3. [Reviews Comparison](#reviews-comparison)
-4. [Release Timeline Comparison](#release-timeline-comparison)
+4. [Current Release Comparison](#current-release-comparison)
 5. [Subscription Metrics Comparison](#subscription-metrics-comparison)
 6. [Best Practices](#best-practices)
 
@@ -29,7 +29,7 @@ The `gpd compare` commands allow you to analyze and compare metrics across multi
 gpd compare
 ├── vitals         # Compare vitals metrics across apps
 ├── reviews        # Compare review metrics across apps
-├── releases       # Compare release history across apps
+├── releases       # Compare current track releases across apps
 └── subscriptions  # Compare subscription metrics
 ```
 
@@ -400,32 +400,25 @@ gpd compare reviews \
 
 ---
 
-## Release Timeline Comparison
+## Current Release Comparison
 
-Compare release cadence, timing, and version history across apps.
-
-### Compare Release History
-
-Compare release history for multiple apps:
+Compare the current state of one track across apps:
 
 ```bash
 gpd compare releases \
   --packages com.company.app1 com.company.app2 com.company.app3 \
   --track production \
   --limit 5 \
-  --format table
+  --format json
 ```
 
-**Output:**
-```
-| Package           | Release Count | Latest Version | Latest Date |
-|-------------------|---------------|----------------|-------------|
-| com.company.app1  | 12            | 1.5.3          | 2024-01-15  |
-| com.company.app2  | 8             | 2.1.0          | 2024-01-18  |
-| com.company.app3  | 15            | 3.2.1          | 2024-01-20  |
-```
+The response includes each app's current track releases, status, version codes,
+rollout percentage when available, and in-app update priority. The Android
+Publisher track resource does not include release timestamps, so this command
+does not estimate a historical timeline or accept a date filter.
 
-**JSON Output:**
+Example response:
+
 ```json
 {
   "data": {
@@ -433,121 +426,39 @@ gpd compare releases \
     "apps": [
       {
         "package": "com.company.app1",
-        "releaseCount": 12,
-        "latestVersion": "1.5.3",
-        "latestDate": "2024-01-15",
+        "releaseCount": 1,
+        "latestVersion": "Release 42",
         "releases": [
           {
-            "versionCodes": ["1048576"],
-            "status": "completed",
-            "date": "2024-01-15",
-            "name": "Version 1.5.3"
+            "versionCodes": ["4200"],
+            "status": "inProgress",
+            "name": "Release 42",
+            "rolloutPercentage": 10,
+            "inAppUpdatePriority": 3
           }
         ]
       },
       {
         "package": "com.company.app2",
-        "releaseCount": 8,
-        "latestVersion": "2.1.0",
-        "latestDate": "2024-01-18",
-        "releases": []
-      },
-      {
-        "package": "com.company.app3",
-        "releaseCount": 15,
-        "latestVersion": "3.2.1",
-        "latestDate": "2024-01-20",
-        "releases": []
+        "releaseCount": 1,
+        "latestVersion": "4300",
+        "releases": [
+          {
+            "versionCodes": ["4300"],
+            "status": "completed",
+            "rolloutPercentage": 100
+          }
+        ]
       }
     ],
-    "timeline": [
-      {
-        "date": "2024-01-20",
-        "package": "com.company.app3",
-        "release": "3.2.1",
-        "type": "production"
-      },
-      {
-        "date": "2024-01-18",
-        "package": "com.company.app2",
-        "release": "2.1.0",
-        "type": "production"
-      }
-    ],
-    "comparisonAt": "2024-01-20T10:30:00Z"
+    "comparisonAt": "2026-12-17T18:00:00Z"
   }
 }
 ```
 
-### Compare Beta Track Releases
-
-```bash
-gpd compare releases \
-  --packages com.company.app1 com.company.app2 \
-  --track beta \
-  --since 2024-01-01 \
-  --limit 10 \
-  --format json
-```
-
-### Release Timeline Visualization
-
-Generate data for timeline charts:
-
-```bash
-gpd compare releases \
-  --packages com.company.app1 com.company.app2 com.company.app3 com.company.app4 \
-  --track production \
-  --since 2024-01-01 \
-  --format json > release-timeline-data.json
-
-# View timeline
-echo "Release Timeline (2024):"
-jq -r '.data.timeline[] | "\(.date): \(.package) v\(.release)"' release-timeline-data.json
-```
-
-### Release Cadence Analysis
-
-```bash
-#!/bin/bash
-# release-cadence-analysis.sh
-
-PACKAGES=(
-  "com.company.app1"
-  "com.company.app2"
-  "com.company.app3"
-)
-
-START_DATE="2024-01-01"
-
-echo "=== Release Cadence Analysis ==="
-echo "Since: $START_DATE"
-echo ""
-
-# Get comparison data
-DATA=$(gpd compare releases \
-  --packages "${PACKAGES[@]}" \
-  --track production \
-  --since "$START_DATE" \
-  --format json)
-
-# Calculate release frequency
-DAYS_SINCE=$(echo "$(date +%s) - $(date -d "$START_DATE" +%s)" | bc)
-DAYS_SINCE=$((DAYS_SINCE / 86400))
-
-echo "Release Frequency (production, since $START_DATE):"
-echo "------------------------------------------------"
-
-for PACKAGE in "${PACKAGES[@]}"; do
-  COUNT=$(echo "$DATA" | jq -r ".data.apps[] | select(.package==\"$PACKAGE\") | .releaseCount")
-  if [ "$COUNT" -gt 0 ] && [ "$DAYS_SINCE" -gt 0 ]; then
-    FREQUENCY=$(echo "scale=2; $DAYS_SINCE / $COUNT" | bc)
-    echo "$PACKAGE: $COUNT releases (every ${FREQUENCY} days)"
-  else
-    echo "$PACKAGE: $COUNT releases"
-  fi
-done
-```
+Use `--limit 0` to include every release currently returned for the selected
+track. The comparison reads each app's track through a temporary edit and
+deletes that edit without committing it.
 
 ---
 

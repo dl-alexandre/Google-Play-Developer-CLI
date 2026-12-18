@@ -1607,7 +1607,7 @@ func (cmd *MonetizationSubscriptionsPatchCmd) Run(globals *Globals) error {
 // MonetizationSubscriptionsDeleteCmd deletes a subscription.
 type MonetizationSubscriptionsDeleteCmd struct {
 	SubscriptionID string `arg:"" help:"Subscription ID" required:""`
-	Confirm        bool   `help:"Confirm destructive operation" required:""`
+	Confirm        bool   `aliases:"yes" help:"Confirm destructive operation" required:""`
 }
 
 // Run executes the delete subscription command.
@@ -2330,7 +2330,7 @@ func (cmd *MonetizationBasePlansDeactivateCmd) Run(globals *Globals) error {
 type MonetizationBasePlansDeleteCmd struct {
 	SubscriptionID string `arg:"" help:"Subscription ID" required:""`
 	BasePlanID     string `arg:"" help:"Base plan ID" required:""`
-	Confirm        bool   `help:"Confirm destructive operation" required:""`
+	Confirm        bool   `aliases:"yes" help:"Confirm destructive operation" required:""`
 }
 
 // Run executes the delete base plan command.
@@ -2785,7 +2785,7 @@ type MonetizationOffersDeleteCmd struct {
 	SubscriptionID string `arg:"" help:"Subscription ID" required:""`
 	BasePlanID     string `arg:"" help:"Base plan ID" required:""`
 	OfferID        string `arg:"" help:"Offer ID" required:""`
-	Confirm        bool   `help:"Confirm destructive operation" required:""`
+	Confirm        bool   `aliases:"yes" help:"Confirm destructive operation" required:""`
 }
 
 // Run executes the delete offer command.

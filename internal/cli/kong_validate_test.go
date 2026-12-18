@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"archive/zip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,13 +38,16 @@ func TestValidateCmd_DryRun_WithPackage(t *testing.T) {
 func TestValidateCmd_DryRun_WithArtifact(t *testing.T) {
 	dir := t.TempDir()
 	aab := filepath.Join(dir, "app.aab")
-	if err := os.WriteFile(aab, []byte("fake-aab-bytes"), 0600); err != nil {
-		t.Fatal(err)
-	}
+	writeArtifactFixture(t, aab, map[string][]byte{"base/manifest/AndroidManifest.xml": []byte("manifest"), "BundleConfig.pb": []byte("bundle-config")})
 	cmd := &ValidateCmd{Track: "production", File: aab, DryRun: true}
 	globals := &Globals{Output: "json", Package: "com.example.app"}
-	if err := cmd.Run(globals); err != nil {
+	body, err := captureValidateOutputAndError(t, func() error { return cmd.Run(globals) })
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	report := parseValidateJSON(t, body)
+	if check := findValidateCheck(t, report, "artifact.container"); check["status"] != "pass" {
+		t.Fatalf("artifact container check = %#v, want pass", check)
 	}
 }
 
@@ -68,9 +72,7 @@ func TestValidateCmd_DryRun_BadArtifactExt(t *testing.T) {
 func TestValidateArtifactFile_Helpers(t *testing.T) {
 	dir := t.TempDir()
 	apk := filepath.Join(dir, "x.apk")
-	if err := os.WriteFile(apk, []byte("apk"), 0600); err != nil {
-		t.Fatal(err)
-	}
+	writeArtifactFixture(t, apk, map[string][]byte{"AndroidManifest.xml": []byte("manifest"), "classes.dex": []byte("dex")})
 	checks := validateArtifactFile(apk)
 	if len(checks) < 2 {
 		t.Fatalf("expected checks, got %d", len(checks))
@@ -118,8 +120,11 @@ func TestValidateCmd_DefaultSkipsNetwork(t *testing.T) {
 	if check["status"] != "skip" {
 		t.Fatalf("network.package_access status = %v, want skip without --network", check["status"])
 	}
-	if report["status"] != "ready" {
-		t.Fatalf("status = %v, want ready for offline default", report["status"])
+	if report["status"] != "ready_with_warnings" {
+		t.Fatalf("status = %v, want ready_with_warnings without an artifact", report["status"])
+	}
+	if check := findValidateCheck(t, report, "artifact"); check["status"] != "warn" {
+		t.Fatalf("artifact check = %#v, want warning without --file", check)
 	}
 }
 
@@ -197,8 +202,8 @@ func TestValidateCmd_NetworkProbePass(t *testing.T) {
 	if check["status"] != "pass" {
 		t.Fatalf("status = %v, want pass", check["status"])
 	}
-	if report["status"] != "ready" {
-		t.Fatalf("report status = %v, want ready", report["status"])
+	if report["status"] != "ready_with_warnings" {
+		t.Fatalf("report status = %v, want ready_with_warnings without an artifact", report["status"])
 	}
 }
 
@@ -278,6 +283,82 @@ func TestValidateCmd_NetworkNotInvokedWithoutFlag(t *testing.T) {
 	}
 }
 
+func TestValidateCmd_InvalidPackageNameFailsReadiness(t *testing.T) {
+	body := captureValidateStdout(t, func() error {
+		return (&ValidateCmd{Track: "internal", DryRun: true}).Run(&Globals{
+			Output: "json", Package: "com..bad",
+		})
+	})
+	report := parseValidateJSON(t, body)
+	if report["status"] != "not_ready" {
+		t.Fatalf("report status = %v, want not_ready", report["status"])
+	}
+	if check := findValidateCheck(t, report, "package.format"); check["status"] != "fail" {
+		t.Fatalf("package format check = %#v, want fail", check)
+	}
+}
+
+func TestValidateCmd_StrictWithoutArtifactIsNotReady(t *testing.T) {
+	body, err := captureValidateOutputAndError(t, func() error {
+		return (&ValidateCmd{Track: "production", Strict: true, DryRun: true}).Run(&Globals{
+			Output: "json", Package: "com.example.app",
+		})
+	})
+	if err == nil {
+		t.Fatal("strict readiness should fail when no artifact was checked")
+	}
+	report := parseValidateJSON(t, body)
+	if report["status"] != "not_ready" {
+		t.Fatalf("report status = %v, want not_ready", report["status"])
+	}
+	if check := findValidateCheck(t, report, "artifact"); check["status"] != "warn" {
+		t.Fatalf("artifact check = %#v, want warning without --file", check)
+	}
+}
+
+func TestValidateArtifactFile_RejectsInvalidArchive(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "broken.aab")
+	if err := os.WriteFile(path, []byte("not a zip"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	checks := validateArtifactFile(path)
+	for _, check := range checks {
+		if check.Name == "artifact.container" && check.Status == "fail" {
+			return
+		}
+	}
+	t.Fatalf("invalid archive did not fail container validation: %+v", checks)
+}
+
+func writeArtifactFixture(t *testing.T, path string, files map[string][]byte) {
+	t.Helper()
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := zip.NewWriter(file)
+	for name, content := range files {
+		entry, err := archive.Create(name)
+		if err != nil {
+			_ = archive.Close()
+			_ = file.Close()
+			t.Fatal(err)
+		}
+		if _, err := entry.Write(content); err != nil {
+			_ = archive.Close()
+			_ = file.Close()
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		_ = file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func captureValidateStdout(t *testing.T, fn func() error) string {
 	t.Helper()
 	old := os.Stdout
@@ -293,6 +374,21 @@ func captureValidateStdout(t *testing.T, fn func() error) string {
 	// Network fail / missing package intentionally returns readiness error after printing.
 	_ = runErr
 	return string(out)
+}
+
+func captureValidateOutputAndError(t *testing.T, fn func() error) (string, error) {
+	t.Helper()
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	runErr := fn()
+	_ = w.Close()
+	os.Stdout = old
+	out, _ := io.ReadAll(r)
+	return string(out), runErr
 }
 
 func parseValidateJSON(t *testing.T, body string) map[string]interface{} {
@@ -334,9 +430,7 @@ func findValidateCheck(t *testing.T, report map[string]interface{}, name string)
 func TestPublishPlayCmd_DryRun(t *testing.T) {
 	dir := t.TempDir()
 	aab := filepath.Join(dir, "app.aab")
-	if err := os.WriteFile(aab, []byte("fake"), 0600); err != nil {
-		t.Fatal(err)
-	}
+	writeArtifactFixture(t, aab, map[string][]byte{"base/manifest/AndroidManifest.xml": []byte("manifest")})
 	cmd := &PublishPlayCmd{File: aab, Track: "internal", Status: "completed", DryRun: true}
 	globals := &Globals{Output: "json", Package: "com.example.app"}
 	if err := cmd.Run(globals); err != nil {
@@ -347,7 +441,7 @@ func TestPublishPlayCmd_DryRun(t *testing.T) {
 func TestPublishPlayCmd_RequiresPackage(t *testing.T) {
 	dir := t.TempDir()
 	aab := filepath.Join(dir, "app.aab")
-	_ = os.WriteFile(aab, []byte("fake"), 0600)
+	writeArtifactFixture(t, aab, map[string][]byte{"base/manifest/AndroidManifest.xml": []byte("manifest")})
 	cmd := &PublishPlayCmd{File: aab, Track: "internal", DryRun: true}
 	globals := &Globals{Output: "json"}
 	if err := cmd.Run(globals); err == nil {
@@ -465,9 +559,7 @@ func TestBuildPublishPlayPlan_IncludesReleaseWithStatus(t *testing.T) {
 func TestPublishPlayCmd_DryRunPlanReflectsStatus(t *testing.T) {
 	dir := t.TempDir()
 	aab := filepath.Join(dir, "app.aab")
-	if err := os.WriteFile(aab, []byte("fake"), 0600); err != nil {
-		t.Fatal(err)
-	}
+	writeArtifactFixture(t, aab, map[string][]byte{"base/manifest/AndroidManifest.xml": []byte("manifest")})
 
 	// Capture stdout of dry-run to assert status appears in shipped output path.
 	old := os.Stdout

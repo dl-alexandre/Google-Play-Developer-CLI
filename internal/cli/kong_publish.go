@@ -1121,7 +1121,7 @@ type PublishHaltCmd struct {
 	Track        string `help:"Release track" default:"production" enum:"internal,alpha,beta,production"`
 	EditID       string `help:"Explicit edit transaction ID"`
 	NoAutoCommit bool   `help:"Keep edit open for manual commit"`
-	Confirm      bool   `help:"Confirm destructive operation"`
+	Confirm      bool   `aliases:"yes" help:"Confirm destructive operation"`
 	DryRun       bool   `help:"Show intended actions without executing"`
 }
 
@@ -1262,7 +1262,7 @@ type PublishRollbackCmd struct {
 	VersionCode  string `help:"Specific version code to rollback to"`
 	EditID       string `help:"Explicit edit transaction ID"`
 	NoAutoCommit bool   `help:"Keep edit open for manual commit"`
-	Confirm      bool   `help:"Confirm destructive operation"`
+	Confirm      bool   `aliases:"yes" help:"Confirm destructive operation"`
 	DryRun       bool   `help:"Show intended actions without executing"`
 }
 
@@ -1930,7 +1930,7 @@ type PublishListingDeleteCmd struct {
 	Locale       string `help:"Locale code (required)"`
 	EditID       string `help:"Explicit edit transaction ID"`
 	NoAutoCommit bool   `help:"Keep edit open for manual commit"`
-	Confirm      bool   `help:"Confirm destructive operation"`
+	Confirm      bool   `aliases:"yes" help:"Confirm destructive operation"`
 	DryRun       bool   `help:"Show intended actions without executing"`
 	All          bool   `help:"Delete all store listings"`
 }
@@ -3970,7 +3970,7 @@ type PublishBuildsExpireCmd struct {
 	VersionCode  int64  `arg:"" help:"Version code to expire"`
 	EditID       string `help:"Explicit edit transaction ID"`
 	NoAutoCommit bool   `help:"Keep edit open for manual commit"`
-	Confirm      bool   `help:"Confirm destructive operation"`
+	Confirm      bool   `aliases:"yes" help:"Confirm destructive operation"`
 	DryRun       bool   `help:"Show intended actions without executing"`
 }
 
@@ -4114,7 +4114,7 @@ func (cmd *PublishBuildsExpireCmd) Run(globals *Globals) error {
 type PublishBuildsExpireAllCmd struct {
 	EditID       string `help:"Explicit edit transaction ID"`
 	NoAutoCommit bool   `help:"Keep edit open for manual commit"`
-	Confirm      bool   `help:"Confirm destructive operation"`
+	Confirm      bool   `aliases:"yes" help:"Confirm destructive operation"`
 	DryRun       bool   `help:"Show intended actions without executing"`
 }
 

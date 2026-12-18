@@ -414,58 +414,29 @@ func TestCompareReleasesCmd_Validation(t *testing.T) {
 	}
 }
 
-func TestCompareReleasesCmd_ReleaseStatusMapping(t *testing.T) {
+func TestCompareReleasesCmd_RolloutPercentages(t *testing.T) {
 	tests := []struct {
-		status    string
-		eventType string
+		status      string
+		fraction    float64
+		wantPercent float64
+		wantValue   bool
 	}{
-		{status: "completed", eventType: "release"},
-		{status: "inProgress", eventType: "rollout"},
-		{status: "halted", eventType: "halted"},
-		{status: "draft", eventType: "release"},
+		{status: "completed", wantPercent: 100, wantValue: true},
+		{status: "inProgress", fraction: .1, wantPercent: 10, wantValue: true},
+		{status: "halted", fraction: .25, wantPercent: 25, wantValue: true},
+		{status: "draft", wantValue: false},
 	}
 
 	for _, tt := range tests {
-		t.Run(fmt.Sprintf("status_%s", tt.status), func(t *testing.T) {
-			eventType := "release"
-			switch tt.status {
-			case statusInProgress:
-				eventType = "rollout"
-			case statusHalted:
-				eventType = statusHalted
+		t.Run("status_"+tt.status, func(t *testing.T) {
+			got, ok := compareReleaseRolloutPercentage(&androidpublisher.TrackRelease{Status: tt.status, UserFraction: tt.fraction})
+			if ok != tt.wantValue {
+				t.Fatalf("has percentage = %v, want %v", ok, tt.wantValue)
 			}
-
-			if eventType != tt.eventType {
-				t.Errorf("Expected event type %s for status %s, got %s", tt.eventType, tt.status, eventType)
+			if ok && got != tt.wantPercent {
+				t.Fatalf("percentage = %v, want %v", got, tt.wantPercent)
 			}
 		})
-	}
-}
-
-func TestCompareReleasesCmd_TimelineSorting(t *testing.T) {
-	events := []compareReleaseEvent{
-		{Date: "2024-01-15", Package: "app1", Release: "v1.0"},
-		{Date: "2024-03-20", Package: "app2", Release: "v2.0"},
-		{Date: "2024-01-10", Package: "app3", Release: "v1.5"},
-	}
-
-	// Sort by date descending (newest first)
-	for i := 0; i < len(events)-1; i++ {
-		for j := i + 1; j < len(events); j++ {
-			if events[i].Date < events[j].Date {
-				events[i], events[j] = events[j], events[i]
-			}
-		}
-	}
-
-	if events[0].Date != "2024-03-20" {
-		t.Errorf("Expected newest date first, got: %s", events[0].Date)
-	}
-	if events[1].Date != "2024-01-15" {
-		t.Errorf("Expected second newest date, got: %s", events[1].Date)
-	}
-	if events[2].Date != "2024-01-10" {
-		t.Errorf("Expected oldest date last, got: %s", events[2].Date)
 	}
 }
 
@@ -696,7 +667,6 @@ func TestCompareReleasesResult_Structure(t *testing.T) {
 				Package:       "com.example.app1",
 				ReleaseCount:  5,
 				LatestVersion: "100",
-				LatestDate:    "2024-01-15",
 				Releases: []compareReleaseInfo{
 					{
 						VersionCodes: []string{"100"},
@@ -705,9 +675,6 @@ func TestCompareReleasesResult_Structure(t *testing.T) {
 					},
 				},
 			},
-		},
-		Timeline: []compareReleaseEvent{
-			{Date: "2024-01-15", Package: "com.example.app1", Release: "v100", Type: "release"},
 		},
 		ComparisonAt: time.Now(),
 	}
@@ -720,9 +687,6 @@ func TestCompareReleasesResult_Structure(t *testing.T) {
 	}
 	if result.Apps[0].ReleaseCount != 5 {
 		t.Errorf("Expected 5 releases, got: %d", result.Apps[0].ReleaseCount)
-	}
-	if len(result.Timeline) != 1 {
-		t.Errorf("Expected 1 timeline event, got: %d", len(result.Timeline))
 	}
 }
 

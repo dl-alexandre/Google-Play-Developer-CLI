@@ -25,7 +25,7 @@ func TestMonitorCmd_Structure(t *testing.T) {
 	typeOfCmd := v.Type()
 
 	expectedSubcommands := []string{
-		"Watch", "Anomalies", "Dashboard", "Report", "Webhooks",
+		"Watch", "Rollout", "Anomalies", "Dashboard", "Report", "Webhooks",
 	}
 
 	for _, name := range expectedSubcommands {

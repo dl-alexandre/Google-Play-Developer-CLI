@@ -486,7 +486,7 @@ func validateArtifactContainer(path, ext string) readinessCheck {
 			Recommendation: "Build a valid APK/AAB archive before publishing",
 		}
 	}
-	defer archive.Close()
+	defer func() { _ = archive.Close() }()
 
 	for _, entry := range archive.File {
 		if entry.Name != name {

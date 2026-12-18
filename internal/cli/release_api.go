@@ -37,7 +37,7 @@ func withTemporaryEdit(ctx context.Context, client *api.Client, svc *androidpubl
 		return svc.Edits.Delete(pkg, edit.Id).Context(cleanupCtx).Do()
 	})
 	if opErr != nil && cleanupErr != nil {
-		return fmt.Errorf("%w (also failed to delete temporary edit %s: %v)", opErr, edit.Id, cleanupErr)
+		return fmt.Errorf("%w (also failed to delete temporary edit %s: %w)", opErr, edit.Id, cleanupErr)
 	}
 	if opErr != nil {
 		return opErr

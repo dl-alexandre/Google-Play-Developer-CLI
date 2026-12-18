@@ -447,11 +447,6 @@ func (cmd *CompareReleasesCmd) Run(globals *Globals) error {
 	}
 
 	for _, pkg := range cmd.Packages {
-		appData := compareReleasesAppData{
-			Package:  pkg,
-			Releases: make([]compareReleaseInfo, 0),
-		}
-
 		var track *androidpublisher.Track
 		err = withTemporaryEdit(ctx, client, svc, pkg, func(editID string) error {
 			var getErr error
@@ -463,7 +458,7 @@ func (cmd *CompareReleasesCmd) Run(globals *Globals) error {
 				fmt.Sprintf("failed to read track %s for %s: %v", cmd.Track, pkg, err))
 		}
 
-		appData = buildCompareReleaseAppData(pkg, track, cmd.Limit)
+		appData := buildCompareReleaseAppData(pkg, track, cmd.Limit)
 
 		result.Apps = append(result.Apps, appData)
 	}
